@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <!-- 휴대폰 화면 크기에 맞춤 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IoT 모니터링</title>
+  <!-- 서버가 자동으로 제공하는 socket.io 파일 -->
+  <script src="/socket.io/socket.io.js"></script>
+</head>
+<body>
+  <h2>DHT11 온습도</h2>
+  <p id="sensor">수신 대기 중...</p>
+
+  <h2>소켓 방식 LED 제어</h2>
+  <button onclick="socketLed(1)">LED ON</button>
+  <button onclick="socketLed(2)">LED OFF</button>
+
+  <h2>REST 방식 LED 제어</h2>
+  <button onclick="restLed('on')">LED ON</button>
+  <button onclick="restLed('off')">LED OFF</button>
+  <p id="led">LED 상태</p>
+
+  <script>
+    const socket = io(); // 이 페이지를 준 서버에 연결
+
+    // 서버가 보낸 값을 화면에 표시
+    socket.on("socket_evt_mqtt", (data) => {
+      const d = JSON.parse(data);
+      document.getElementById("sensor").textContent =
+        `온도 ${d.tmp}℃ / 습도 ${d.hum}% (${new Date(d.created_at).toLocaleTimeString()})`;
+    });
+
+    // 1초마다 최신 값 요청
+    setInterval(() => socket.emit("socket_evt_mqtt"), 1000);
+
+    // 소켓으로 LED 제어
+    function socketLed(value) {
+      socket.emit("socket_evt_led", JSON.stringify({ led: value }));
+    }
+
+    // HTTP POST로 LED 제어
+    async function restLed(flag) {
+      const res = await fetch("/devices/led", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ flag }),
+      });
+      const result = await res.json();
+      document.getElementById("led").textContent = `LED ${result.led}`;
+    }
+  </script>
+</body>
+</html>
